@@ -5,13 +5,13 @@ floor, solves a maze by the left-hand rule, stops for obstacles it cannot drive
 through, and carries an ESP32-CAM that streams video to a laptop running a
 YOLOv8 victim-triage pipeline.
 
-<!-- VIDEOS — replace these lines with the real links/embeds
-## Line following and maze solving
-(video)
 
+## Line following and maze solving
+[(video)](https://youtube.com/shorts/GWnaSpHThm4)
+[(video)](https://youtube.com/shorts/_biYqPTteBc)
 ## Triage pipeline
-(video)
--->
+[(video)](https://youtu.be/4Wv2oOq12qc)
+
 
 This file is the whole project in one place: what the hardware actually is (as
 opposed to what the proposal said), how each part works, how to build and run
