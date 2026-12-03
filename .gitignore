@@ -1,0 +1,15 @@
+*.elf
+*.hex
+*.o
+
+# triage pipeline artefacts
+triage/runs/
+triage/yolo_dataset/
+triage/dataset/
+triage/snapshots/
+triage/*.pt
+triage/*.onnx
+triage/*_openvino_model/
+triage/*.mp4
+triage/severity_labels.csv
+__pycache__/

@@ -1,0 +1,708 @@
+<title>LFR-316 Triage Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  color-scheme:light;
+  --paper:#faf8f5; --surface:#ffffff; --sunk:#f1ede7; --stage:#14171a;
+  --ink:#1c2126; --ink-2:#4d5560; --ink-3:#7c8592;
+  --rule:#e2dcd3; --rule-2:#cfc7bb;
+  --amber:#b5651d; --amber-soft:#f6e6d2;
+  --ok:#2f7d55; --bad:#b4342c; --idle:#8b8577;
+  --l1:#2f7d55; --l2:#b08900; --l3:#c25e14; --l4:#c0392b; --l5:#8e1b14;
+  --shadow:0 1px 2px rgba(28,33,38,.06),0 4px 14px rgba(28,33,38,.05);
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --paper:#15191d; --surface:#1c2228; --sunk:#11151a; --stage:#0b0e11;
+  --ink:#eae5dc; --ink-2:#a8afb8; --ink-3:#79818c;
+  --rule:#2b3239; --rule-2:#3a434c;
+  --amber:#ffb43f; --amber-soft:#3a2c17;
+  --ok:#57bd86; --bad:#ef6f66; --idle:#77808a;
+  --l1:#57bd86; --l2:#e3c34a; --l3:#ef9350; --l4:#ef6f66; --l5:#ff4d42;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.3);
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#15191d; --surface:#1c2228; --sunk:#11151a; --stage:#0b0e11;
+  --ink:#eae5dc; --ink-2:#a8afb8; --ink-3:#79818c;
+  --rule:#2b3239; --rule-2:#3a434c;
+  --amber:#ffb43f; --amber-soft:#3a2c17;
+  --ok:#57bd86; --bad:#ef6f66; --idle:#77808a;
+  --l1:#57bd86; --l2:#e3c34a; --l3:#ef9350; --l4:#ef6f66; --l5:#ff4d42;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);
+  line-height:1.5;margin:0;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1500px;margin:0 auto;padding-inline:16px;padding-block:20px 48px}
+
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;
+  justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:12px}
+h1{font-size:clamp(1.35rem,3vw,1.9rem);margin:0;letter-spacing:-.02em;font-weight:700}
+.sub{color:var(--ink-2);font-size:.88rem;margin:4px 0 0;max-width:64ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-family:var(--mono);font-size:.72rem;letter-spacing:.05em;
+  text-transform:uppercase;padding:5px 10px;border-radius:3px;
+  border:1px solid var(--rule-2);color:var(--ink-2);white-space:nowrap;
+  display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--idle);flex:none}
+.dot.on{background:var(--ok)} .dot.err{background:var(--bad)}
+
+.note{border-left:3px solid var(--amber);background:var(--amber-soft);
+  padding:11px 14px;border-radius:0 5px 5px 0;font-size:.86rem;margin:16px 0 0}
+.note code{font-family:var(--mono);font-size:.86em}
+.note.bad{border-left-color:var(--bad)}
+
+.bar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:16px 0 20px}
+button{font-family:var(--sans);font-size:.86rem;font-weight:600;cursor:pointer;
+  border-radius:5px;border:1px solid var(--rule-2);background:var(--surface);
+  color:var(--ink);padding:8px 13px;transition:border-color .12s}
+button:hover:not(:disabled){border-color:var(--ink-3)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+input[type=text]{font-family:var(--mono);font-size:.82rem;padding:8px 10px;
+  background:var(--sunk);color:var(--ink);border:1px solid var(--rule-2);border-radius:3px}
+#feedHost{width:170px} #esp32Host{width:150px}
+select{font-family:var(--mono);font-size:.8rem;padding:7px 8px;background:var(--sunk);
+  color:var(--ink);border:1px solid var(--rule-2);border-radius:3px}
+.spacer{flex:1 1 auto}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media(max-width:1040px){.grid{grid-template-columns:1fr}}
+
+.stage{position:relative;background:var(--stage);border-radius:8px;overflow:hidden;
+  box-shadow:var(--shadow);aspect-ratio:4/3;max-width:100%;
+  display:flex;align-items:center;justify-content:center}
+.stage img{width:100%;height:100%;object-fit:contain;display:block}
+.stage .ph{font-family:var(--mono);font-size:.82rem;color:#8a9199;text-align:center;
+  padding:26px;max-width:44ch;line-height:1.7}
+.stage:fullscreen{aspect-ratio:auto;height:100%;border-radius:0}
+
+/* Sits at the BOTTOM: the re-served video already carries its own HUD along the
+   top edge, and a banner up there lands straight on top of it. */
+.banner{position:absolute;left:0;right:0;bottom:0;padding:14px 16px 12px;
+  background:linear-gradient(0deg,rgba(0,0,0,.82),rgba(0,0,0,0));
+  display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;pointer-events:none}
+.banner .lvl{font-family:var(--mono);font-weight:600;font-size:clamp(1rem,2.4vw,1.5rem);
+  letter-spacing:.02em}
+.banner .meta{font-family:var(--mono);font-size:.76rem;color:#c9cfd6}
+
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:6px;
+  box-shadow:var(--shadow);overflow:hidden;margin-bottom:18px}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  padding:11px 14px;border-bottom:1px solid var(--rule);background:var(--sunk)}
+.panel-head h2{margin:0;font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;
+  font-weight:600;color:var(--ink-2)}
+.panel-head .hint{font-family:var(--mono);font-size:.7rem;color:var(--ink-3)}
+
+.victims{margin:0;padding:0;list-style:none}
+.victims li{display:grid;grid-template-columns:auto 1fr auto;gap:4px 11px;
+  align-items:center;padding:11px 14px;border-bottom:1px solid var(--rule)}
+.victims li:last-child{border-bottom:0}
+.victims .badge{font-family:var(--mono);font-weight:600;font-size:.82rem;color:#fff;
+  padding:4px 8px;border-radius:4px;white-space:nowrap}
+.victims .who{font-weight:600;font-size:.9rem}
+.victims .det{grid-column:2/4;font-family:var(--mono);font-size:.73rem;color:var(--ink-3)}
+.victims .tid{font-family:var(--mono);font-size:.73rem;color:var(--ink-3)}
+.meter{grid-column:1/4;height:5px;background:var(--sunk);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px}
+.empty{padding:22px 14px;color:var(--ink-3);font-size:.86rem;text-align:center}
+
+.ctl{padding:13px 14px;border-bottom:1px solid var(--rule)}
+.ctl:last-of-type{border-bottom:0}
+.ctl-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ctl-name{font-weight:600;font-size:.88rem}
+.ctl-name span{font-weight:400;color:var(--ink-3);font-size:.78rem;margin-left:6px}
+.val{font-family:var(--mono);font-size:1.1rem;font-weight:600;color:var(--amber);
+  font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:9px 0 0;accent-color:var(--amber);height:20px}
+.cmd{font-family:var(--mono);font-size:.7rem;color:var(--ink-3);
+  border:1px solid var(--rule);border-radius:3px;padding:1px 6px}
+.keys{display:flex;flex-wrap:wrap;gap:7px;padding:13px 14px}
+.keys button{font-family:var(--mono);font-size:.76rem;padding:6px 10px}
+.console{display:flex;gap:7px;align-items:center;padding:10px 12px;
+  border-top:1px solid var(--rule)}
+.console .prompt{font-family:var(--mono);color:var(--amber)}
+.console input[type=text]{flex:1 1 90px;min-width:0}
+
+#log{font-family:var(--mono);font-size:.74rem;line-height:1.6;background:var(--sunk);
+  color:var(--ink-2);height:150px;overflow-y:auto;padding:10px 12px;margin:0;
+  white-space:pre-wrap;word-break:break-word}
+#log b{color:var(--amber);font-weight:500}
+#log i{color:var(--ink-3);font-style:normal}
+#log em{color:var(--bad);font-style:normal}
+
+footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--rule);
+  font-size:.82rem;color:var(--ink-2)}
+footer h3{font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 7px}
+footer code{font-family:var(--mono);background:var(--sunk);padding:1px 5px;
+  border-radius:3px;font-size:.87em}
+footer ul{margin:0 0 12px;padding-left:1.1rem} footer li{margin-bottom:4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>LFR-316 Triage Console</h1>
+    <p class="sub">Live victim triage from the ESP32-CAM, with the robot's tuning
+      controls on the same screen. The video already carries the boxes — it is
+      re-served by <code style="font-family:var(--mono);font-size:.9em">triage_inference_server.py</code>,
+      not fetched from the camera.</p>
+  </div>
+  <div class="chips">
+    <span class="chip"><span class="dot" id="dFeed"></span><span id="sFeed">feed idle</span></span>
+    <span class="chip"><span class="dot" id="dSer"></span><span id="sSer">HC-05 off</span></span>
+  </div>
+</header>
+
+<p class="note" id="compat">Run the pipeline with <code>--serve-port 8080</code>, then press
+  <strong>Start feed</strong>. The ESP32 only serves one client at a time, which is why the
+  video comes from the Python process rather than from the camera — do not also open the
+  camera's own stream in another tab.</p>
+
+<div class="bar">
+  <input type="text" id="feedHost" value="localhost:8080" aria-label="Pipeline address"
+         autocomplete="off" spellcheck="false">
+  <button class="primary" id="btnFeed">Start feed</button>
+  <button id="btnStopFeed" disabled>Stop</button>
+  <button id="btnFull">Fullscreen</button>
+  <button id="btnCam">Camera: on</button>
+  <button id="btnSweep">Sweep: on</button>
+  <span class="spacer"></span>
+  <select id="linkMode" aria-label="Robot link">
+    <option value="wifi" selected>Robot: ESP32 · WiFi</option>
+    <option value="hc05">Robot: HC-05 · Bluetooth</option>
+  </select>
+  <input type="text" id="esp32Host" value="192.168.4.1:82" aria-label="ESP32 control address"
+         autocomplete="off" spellcheck="false">
+  <button class="primary" id="btnSerial" hidden>Connect HC-05</button>
+  <button id="btnSerialOff" hidden disabled>Disconnect</button>
+</div>
+
+<div class="grid">
+  <section>
+    <div class="stage" id="stage">
+      <p class="ph" id="ph">No feed yet.<br><br>
+        <code>python triage_inference_server.py --model yolov8s-pose.pt<br>
+        --classifier pose --imgsz 416 --conf 0.15<br>
+        --source http://192.168.4.1:81/stream --serve-port 8080</code>
+        <br><br>then press Start feed.</p>
+      <img id="feed" alt="Annotated triage video" hidden>
+      <div class="banner" id="banner" hidden>
+        <span class="lvl" id="bLvl">—</span>
+        <span class="meta" id="bMeta"></span>
+      </div>
+    </div>
+  </section>
+
+  <div>
+    <section class="panel">
+      <div class="panel-head"><h2>Victims</h2><span class="hint" id="vHint">waiting</span></div>
+      <ul class="victims" id="victims"></ul>
+      <p class="empty" id="vEmpty">Nothing in frame.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Robot</h2><span class="hint" id="linkHint">via ESP32 · WiFi</span></div>
+      <div class="ctl">
+        <div class="ctl-top"><span class="ctl-name">Base speed <span>forward duty</span></span>
+          <span class="val" id="vBase">90</span></div>
+        <input type="range" id="sBase" min="40" max="250" step="5" value="90" aria-label="Base speed">
+        <span class="cmd" id="cBase">B90</span>
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><span class="ctl-name">Trim <span>left/right bias</span></span>
+          <span class="val" id="vTrim">0</span></div>
+        <input type="range" id="sTrim" min="-40" max="40" step="2" value="0" aria-label="Trim">
+        <span class="cmd" id="cTrim">T0</span>
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><span class="ctl-name">KP <span>correction</span></span>
+          <span class="val" id="vKp">150</span></div>
+        <input type="range" id="sKp" min="10" max="900" step="10" value="150" aria-label="KP">
+        <span class="cmd" id="cKp">P150</span>
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><span class="ctl-name">KD <span>damping</span></span>
+          <span class="val" id="vKd">600</span></div>
+        <input type="range" id="sKd" min="0" max="2000" step="50" value="600" aria-label="KD">
+        <span class="cmd" id="cKd">D600</span>
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><span class="ctl-name">Turn speed <span>pivot duty</span></span>
+          <span class="val" id="vTurn">140</span></div>
+        <input type="range" id="sTurn" min="40" max="200" step="5" value="140" aria-label="Turn speed">
+        <span class="cmd" id="cTurn">R140</span>
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><span class="ctl-name">Creep speed <span>onto a junction</span></span>
+          <span class="val" id="vCreep">105</span></div>
+        <input type="range" id="sCreep" min="40" max="200" step="5" value="105" aria-label="Creep speed">
+        <span class="cmd" id="cCreep">C105</span>
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><span class="ctl-name">Backup speed <span>after losing the line</span></span>
+          <span class="val" id="vBack">120</span></div>
+        <input type="range" id="sBack" min="72" max="255" step="5" value="120" aria-label="Backup speed">
+        <span class="cmd" id="cBack">K120</span>
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><span class="ctl-name">Reverse boost <span>turn on the spot</span></span>
+          <span class="val" id="vRev">30</span></div>
+        <input type="range" id="sRev" min="0" max="120" step="5" value="30" aria-label="Reverse boost">
+        <span class="cmd" id="cRev">J30</span>
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><span class="ctl-name">U-turn <span>blind half turn, ms</span></span>
+          <span class="val" id="vU">700</span></div>
+        <input type="range" id="sU" min="100" max="2500" step="50" value="700" aria-label="U-turn ms">
+        <span class="cmd" id="cU">U700</span>
+      </div>
+      <div class="keys">
+        <button data-key="s" id="bRun">s — stop / go</button>
+        <button data-key="z">z — zero trim</button>
+        <button data-key="m">m — mirror array</button>
+        <button data-key="g">g — gyro</button>
+        <button data-key="r">r — replay path</button>
+        <button data-key="?">? — read back</button>
+      </div>
+      <pre id="log"><i>Telemetry from the robot appears here.</i></pre>
+      <div class="console">
+        <span class="prompt" aria-hidden="true">&rsaquo;</span>
+        <input type="text" id="cmdLine" aria-label="Command" autocomplete="off"
+               spellcheck="false" placeholder="B95 · P200 · R85">
+        <button id="btnSend">Send</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<footer>
+  <h3>Reading the screen</h3>
+  <ul>
+    <li><strong>The banner</strong> is the highest severity currently in frame — the victim
+      the robot should reach first, and the digit sent to the ATmega.</li>
+    <li><strong>Levels 4 and 5</strong> are not read from a single frame. A victim is level 3
+      when lying, and only climbs to 4 and then 5 by holding still — the bar under each row
+      is that timer running.</li>
+    <li><strong>"camera moving"</strong> means the stillness timers are paused. Nothing can
+      escalate while the servo is panning, which is why the sweep stops at each step.</li>
+  </ul>
+  <h3>If the video stays blank</h3>
+  <ul>
+    <li>Save this page to disk and open it from there — a page served over <code>https://</code>
+      cannot load <code>http://localhost</code> in every browser, and it fails silently.</li>
+    <li>Check the pipeline was started with <code>--serve-port 8080</code>.</li>
+  </ul>
+</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var base=null, poll=null, lines=0;
+  var port=null, writer=null, reader=null, keepReading=false;
+  var LEVELS={1:"MINOR",2:"MODERATE",3:"SERIOUS",4:"SEVERE",5:"CRITICAL"};
+
+  function lvlColor(n){ return n ? "var(--l"+n+")" : "var(--idle)"; }
+  function setChip(dot,label,state,text){
+    $(dot).className="dot"+(state==="on"?" on":state==="err"?" err":"");
+    $(label).textContent=text;
+  }
+  function log(t,cls){
+    var pre=$("log");
+    if(!lines) pre.textContent="";
+    lines++;
+    if(cls){var n=document.createElement(cls);n.textContent=t;pre.appendChild(n);
+      pre.appendChild(document.createTextNode("\n"));}
+    else pre.appendChild(document.createTextNode(t+"\n"));
+    while(pre.childNodes.length>300) pre.removeChild(pre.firstChild);
+    pre.scrollTop=pre.scrollHeight;
+  }
+
+  /* ---------- video feed + status ---------- */
+  function renderStatus(s){
+    var pr=s.priority;
+    $("banner").hidden=false;
+    $("bLvl").textContent = pr ? ("LEVEL "+pr+"  "+(LEVELS[pr]||"")) : "NO VICTIM";
+    $("bLvl").style.color = pr ? lvlColor(pr) : "#c9cfd6";
+    $("bMeta").textContent =
+      s.fps+" fps · "+(s.camera_moving?"camera moving — timers paused":"camera steady")+
+      " · serial "+(s.serial||"off")+" ("+(s.sent||0)+" sent)";
+
+    var list=$("victims"), v=s.victims||[];
+    $("vHint").textContent = v.length ? v.length+" tracked" : "none";
+    $("vEmpty").hidden = v.length>0;
+    list.textContent="";
+    v.forEach(function(x){
+      var li=document.createElement("li");
+      var b=document.createElement("span");
+      b.className="badge"; b.style.background=lvlColor(x.level);
+      b.textContent="L"+x.level;
+      var who=document.createElement("span");
+      who.className="who"; who.textContent=LEVELS[x.level]||x.name||"";
+      var tid=document.createElement("span");
+      tid.className="tid"; tid.textContent="#"+x.id;
+      var det=document.createElement("span");
+      det.className="det";
+      var bits=["conf "+x.conf];
+      if(x.escalated) bits.push("was L"+x.detected);
+      if(x.frozen) bits.push("timer paused");
+      if(!x.confirmed) bits.push("unconfirmed");
+      bits.push("still "+x.still+"s");
+      det.textContent=bits.join(" · ");
+      var m=document.createElement("span");
+      m.className="meter";
+      var fill=document.createElement("i");
+      var frac=Math.min(1,(x.still||0)/(s.critical_seconds||5));
+      fill.style.width=(frac*100).toFixed(0)+"%";
+      fill.style.background=lvlColor(x.level);
+      m.appendChild(fill);
+      li.appendChild(b); li.appendChild(who); li.appendChild(tid);
+      li.appendChild(det); li.appendChild(m);
+      list.appendChild(li);
+    });
+  }
+
+  function startFeed(){
+    base=$("feedHost").value.trim().replace(/^https?:\/\//,"").replace(/\/+$/,"");
+    if(!base) return;
+    var img=$("feed");
+    img.src="http://"+base+"/stream";
+    img.hidden=false; $("ph").hidden=true;
+    setChip("dFeed","sFeed","on","feed live");
+    $("btnFeed").disabled=true; $("btnStopFeed").disabled=false;
+
+    poll=setInterval(function(){
+      fetch("http://"+base+"/status",{cache:"no-store"})
+        .then(function(r){return r.json();})
+        .then(renderStatus)
+        .catch(function(){ setChip("dFeed","sFeed","err","no status"); });
+    },500);
+  }
+
+  function stopFeed(){
+    if(poll){clearInterval(poll);poll=null;}
+    var img=$("feed"); img.src=""; img.hidden=true;
+    $("ph").hidden=false; $("banner").hidden=true;
+    setChip("dFeed","sFeed","","feed idle");
+    $("btnFeed").disabled=false; $("btnStopFeed").disabled=true;
+  }
+
+  $("feed").addEventListener("error",function(){
+    if(!base) return;
+    setChip("dFeed","sFeed","err","feed failed");
+  });
+
+  $("btnFeed").addEventListener("click",startFeed);
+  $("btnStopFeed").addEventListener("click",stopFeed);
+  $("btnFull").addEventListener("click",function(){
+    var el=$("stage");
+    if(document.fullscreenElement) document.exitFullscreen();
+    else if(el.requestFullscreen) el.requestFullscreen().catch(function(){});
+  });
+
+  /* ---------- HC-05 over Web Serial ----------
+     Identical transport to the tuning console: the module is Bluetooth Classic,
+     so the OS gives it a virtual serial port and this opens that, not a BLE
+     device. */
+  function isWifi(){ return $("linkMode").value==="wifi"; }
+
+  /* One send() for both links. Over WiFi the command goes to the ESP32, which
+     writes it down its UART to the AVR - the AVR receives the same bytes the
+     HC-05 used to deliver, so no firmware change is needed on that side. */
+  /* What we have sent recently, so the reader below can tell a REPLY from an
+     ECHO. If TX is shorted to RX - a stray jumper, or GPIO14 and GPIO15
+     bridged - the ESP32 hears its own transmission and hands it back through
+     /uart?read=1, which looks exactly like the AVR answering. It is not. */
+  var recentSends=[];
+  function noteSend(text){
+    recentSends.push({t:text, at:Date.now()});
+    while(recentSends.length>20) recentSends.shift();
+  }
+  function wasJustSent(line){
+    var now=Date.now();
+    for(var i=recentSends.length-1;i>=0;i--){
+      if(now-recentSends[i].at>4000) continue;
+      if(recentSends[i].t===line) return true;
+    }
+    return false;
+  }
+  var loopbackWarned=false, sentSomething=false, lastRx=0;
+  var quietWarned=false, firstSendAt=0;
+
+  async function send(str){
+    var text=str.trim();
+    if(isWifi()){
+      var h=$("esp32Host").value.trim().replace(/^https?:\/\//,"").replace(/\/+$/,"");
+      if(!h){ log("no ESP32 address","i"); return; }
+      try{
+        await fetch("http://"+h+"/uart?text="+encodeURIComponent(text),{cache:"no-store"});
+        noteSend(text); sentSomething=true;
+        if(!firstSendAt) firstSendAt=Date.now();
+        log("sent \u2192 "+text,"i");
+        setChip("dSer","sSer","on","ESP32 · WiFi");
+      }catch(e){
+        log("wifi send failed — is the ESP32 reachable, and did you open this "+
+            "page from disk rather than over https?","i");
+        setChip("dSer","sSer","err","ESP32 unreachable");
+      }
+      return;
+    }
+    if(!writer){ log("not connected — "+text+" not sent","i"); return; }
+    try{ await writer.write(new TextEncoder().encode(str));
+         noteSend(text); sentSomething=true;
+         log("sent \u2192 "+text,"i"); }
+    catch(e){ log("write failed: "+e.message,"i"); }
+  }
+
+  /* Telemetry back. The ESP32 buffers whatever the AVR says and hands it over
+     on request, so the WiFi link carries both directions like the HC-05 did. */
+  var uartPoll=null;
+  function startUartPoll(){
+    if(uartPoll) clearInterval(uartPoll);
+    uartPoll=setInterval(function(){
+      if(!isWifi()) return;
+      var h=$("esp32Host").value.trim().replace(/^https?:\/\//,"").replace(/\/+$/,"");
+      if(!h) return;
+      fetch("http://"+h+"/uart?read=1",{cache:"no-store"})
+        .then(function(r){return r.text();})
+        .then(function(t){
+          if(!t) return;
+          t.split("\n").forEach(function(line){
+            line=line.replace(/\r/g,"").trim();
+            if(!line) return;
+            lastRx=Date.now();
+            if(wasJustSent(line)){
+              /* Our own bytes came back. The AVR did not say this. */
+              log("echo \u21a9 "+line+"   (not a reply)","em");
+              if(!loopbackWarned){
+                loopbackWarned=true;
+                log("LOOPBACK: the ESP32 is hearing its own transmission. "+
+                    "TX is shorted to RX - remove any jumper between GPIO14 "+
+                    "and GPIO15. Nothing here reached the ATmega.","em");
+              }
+              return;
+            }
+            log(line, line.indexOf("#S ")===0 ? "b" : null);
+            if(line.indexOf("#S ")===0) syncFrom(line);
+          });
+          setChip("dSer","sSer","on","ESP32 · WiFi");
+        })
+        .catch(function(){});
+
+      /* Silence is the commonest symptom and the least self-explanatory: the
+         log shows what you typed and nothing else, which reads like the send
+         failed when in fact the ATmega simply never answered. */
+      if(sentSomething && !quietWarned && lastRx===0 &&
+         Date.now()-firstSendAt>9000){
+        quietWarned=true;
+        log("Nothing has come back from the ATmega. What you see with "+
+            "'sent \u2192' is your own keystrokes, not a reply.","em");
+        log("The SEND direction may still be fine - check the RECEIVE one: "+
+            "ATmega pin 15 (PD1/TXD) \u2192 ESP32 GPIO15, VIA A DIVIDER. "+
+            "5 V straight onto GPIO15 damages the ESP32.","em");
+        log("Also: '?' is slow to answer - when the robot is stopped its "+
+            "firmware blinks for a couple of seconds first.","em");
+      }
+    },1000);
+  }
+
+  function applyLinkMode(){
+    var wifi=isWifi();
+    $("esp32Host").hidden=!wifi;
+    $("btnSerial").hidden=wifi;
+    $("btnSerialOff").hidden=wifi;
+    $("linkHint").textContent = wifi ? "via ESP32 · WiFi" : "via HC-05 · Bluetooth";
+    setChip("dSer","sSer", wifi?"":"", wifi ? "ESP32 · WiFi" : "HC-05 off");
+    if(wifi) startUartPoll();
+    else if(uartPoll){ clearInterval(uartPoll); uartPoll=null; }
+  }
+  $("linkMode").addEventListener("change",applyLinkMode);
+
+  async function readLoop(){
+    var buf="", dec=new TextDecoder();
+    try{
+      while(keepReading){
+        var r=await reader.read();
+        if(r.done) break;
+        buf+=dec.decode(r.value,{stream:true});
+        var i;
+        while((i=buf.indexOf("\n"))>=0){
+          var line=buf.slice(0,i).replace(/\r/g,"").trim();
+          buf=buf.slice(i+1);
+          if(line){
+            log(line, line.indexOf("#S ")===0 ? "b" : null);
+            if(line.indexOf("#S ")===0) syncFrom(line);
+          }
+        }
+        if(buf.length>4096) buf=buf.slice(-1024);
+      }
+    }catch(e){ if(keepReading) log("read stopped: "+e.message,"i"); }
+  }
+
+  async function connectSerial(){
+    if(!("serial" in navigator)){
+      setChip("dSer","sSer","err","no Web Serial");
+      log("This browser has no Web Serial. Use Chrome or Edge on desktop.","i");
+      return;
+    }
+    $("btnSerial").disabled=true;
+    try{
+      port=await navigator.serial.requestPort();
+      await port.open({baudRate:9600,dataBits:8,stopBits:1,parity:"none"});
+      writer=port.writable.getWriter();
+      reader=port.readable.getReader();
+      keepReading=true;
+      setChip("dSer","sSer","on","HC-05 · 9600");
+      $("btnSerialOff").disabled=false;
+      log("port opened","i");
+      readLoop();
+      setTimeout(function(){ send("?"); },400);
+    }catch(e){
+      $("btnSerial").disabled=false;
+      setChip("dSer","sSer","err","port refused");
+      log("could not open: "+(e.message||e),"i");
+      log("Usual causes: another program holds the port; the module is off or "+
+          "out of range; on Windows this is the Incoming port rather than the "+
+          "Outgoing one; on Linux you are not in the dialout group.","i");
+    }
+  }
+
+  async function disconnectSerial(){
+    keepReading=false;
+    try{ if(reader){ await reader.cancel(); reader.releaseLock(); } }catch(e){}
+    try{ if(writer){ writer.releaseLock(); } }catch(e){}
+    try{ if(port){ await port.close(); } }catch(e){}
+    reader=writer=port=null;
+    setChip("dSer","sSer","","HC-05 off");
+    $("btnSerial").disabled=false; $("btnSerialOff").disabled=true;
+    log("port closed","i");
+  }
+
+  /* ---- the camera and the sweep, on the board itself ---------------------
+   * Both live on the ESP32's control port, not the pipeline's, so they work
+   * whether or not the laptop is running.
+   *
+   * SWEEP OFF IS A MANUAL OVERRIDE. The laptop stops the servo by itself the
+   * moment it confirms a victim and starts it again when the scene is clear -
+   * that is /scan?cmd=hold, and it is what makes the camera hold still long
+   * enough to judge a level 5. This switch is /scan?enable, which the board
+   * honours over anything the laptop asks for, so a sweep you stopped by hand
+   * stays stopped. */
+  var camOn=true, sweepOn=true;
+
+  function esp(path){
+    var h=$("esp32Host").value.trim().replace(/^https?:\/\//,"").replace(/\/+$/,"");
+    if(!h) return Promise.reject();
+    return fetch("http://"+h+path,{cache:"no-store"}).then(function(r){
+      if(!r.ok) throw 0;
+      return r.text();
+    });
+  }
+
+  function paintToggles(){
+    var c=$("btnCam"), w=$("btnSweep");
+    c.textContent="Camera: "+(camOn?"on":"off");
+    w.textContent="Sweep: "+(sweepOn?"on":"off");
+    c.className=camOn?"":"primary";
+    w.className=sweepOn?"":"primary";
+  }
+
+  $("btnCam").addEventListener("click",function(){
+    var want=!camOn;
+    /* Order matters going off: deinit while the stream is being served pulls
+     * the frame buffer out from under the handler. Drop the feed first. */
+    if(!want && poll) stopFeed();
+    esp("/camera?on="+(want?1:0)).then(function(t){
+      camOn=want; paintToggles(); log(t,"b");
+      if(want) startFeed();
+    }).catch(function(){ log("camera toggle failed - is the ESP32 address right?","em"); });
+  });
+
+  $("btnSweep").addEventListener("click",function(){
+    var want=!sweepOn;
+    esp("/scan?enable="+(want?1:0)).then(function(t){
+      sweepOn=want; paintToggles(); log(t,"b");
+    }).catch(function(){ log("sweep toggle failed - is the ESP32 address right?","em"); });
+  });
+
+  paintToggles();
+
+  $("btnSerial").addEventListener("click",connectSerial);
+  $("btnSerialOff").addEventListener("click",disconnectSerial);
+
+  /* sliders send on release — 9600 baud will not take a drag's worth of events */
+  var LETTER={sBase:"B",sTrim:"T",sKp:"P",sKd:"D",sTurn:"R",sCreep:"C",
+              sBack:"K",sRev:"J",sU:"U"};
+  var dragging=null;
+
+  function paint(id){
+    var el=$(id);
+    $("v"+id.slice(1)).textContent=el.value;
+    $("c"+id.slice(1)).textContent=LETTER[id]+el.value;
+  }
+
+  Object.keys(LETTER).forEach(function(id){
+    var el=$(id);
+    el.addEventListener("input",function(){ dragging=id; paint(id); });
+    el.addEventListener("change",function(){
+      dragging=null;
+      send(LETTER[id]+el.value+"\n");
+    });
+    paint(id);
+  });
+
+  /* The robot's own settings, back into the sliders. The firmware answers '?'
+   * and every set command with
+   *     #S base trim kp kd running a0 turn creep uturn imu
+   * so the page can show what the chip is actually holding rather than the
+   * defaults written into this file - which drift apart the moment anyone
+   * edits config.h. Skip whichever slider is under a thumb right now, or the
+   * reply to your own change fights the drag. */
+  var running=true;
+
+  function syncFrom(line){
+    var p=line.trim().split(/\s+/);
+    if(p.length<11) return;
+    var n=function(i){ return parseInt(p[i],10); };
+    var map={sBase:1,sTrim:2,sKp:3,sKd:4,sTurn:7,sCreep:8,sU:9};
+    Object.keys(map).forEach(function(id){
+      var v=n(map[id]);
+      if(id!==dragging && !isNaN(v)){ $(id).value=v; paint(id); }
+    });
+    running=n(5)===1;
+    $("bRun").textContent=running ? "s — running, stop" : "s — stopped, go";
+    setChip("dSer","sSer","on",
+            (isWifi()?"ESP32 · WiFi":"HC-05") + (n(10)===1 ? " · gyro" : " · no gyro"));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-key]"),function(b){
+    b.addEventListener("click",function(){ send(b.getAttribute("data-key")); });
+  });
+  $("btnSend").addEventListener("click",function(){
+    var el=$("cmdLine"); if(el.value.trim()){ send(el.value.trim()+"\n"); el.value=""; }
+  });
+  $("cmdLine").addEventListener("keydown",function(e){
+    if(e.key==="Enter"){ e.preventDefault(); $("btnSend").click(); }
+  });
+
+  applyLinkMode();
+
+  if(location.protocol==="https:"){
+    var n=$("compat");
+    n.className="note bad";
+    n.innerHTML='<strong>Save this page to your disk and open it from there.</strong> '+
+      'Served over https:// it may not be able to load the pipeline’s http://localhost '+
+      'feed, and the failure is silent — the video simply never appears. Opening the '+
+      'saved file also lets Web Serial reach the HC-05.';
+  }
+})();
+</script>

@@ -1,0 +1,22 @@
+# Disaster-victim triage pipeline (laptop side)
+#   pip install -r requirements.txt
+
+ultralytics>=8.1.0          # YOLOv8 training + inference
+opencv-python>=4.8.0        # video, drawing, phase correlation
+                            #   on a headless box use opencv-python-headless instead
+numpy>=1.24
+PyYAML>=6.0                 # reading data.yaml in the training preflight
+pyserial>=3.5               # the UART bridge to the ATmega32A
+
+# --- tracking -------------------------------------------------------------
+# ByteTrack moved out of supervision: sv.ByteTrack is deprecated since
+# supervision 0.28 and is removed in 0.31. The scripts prefer `trackers`, fall
+# back to supervision, and fall back again to a built-in centroid tracker, so
+# any one of these is enough.
+trackers>=2.0.0
+supervision>=0.20.0
+
+# --- optional -------------------------------------------------------------
+# Intel laptops: exporting the trained model to OpenVINO typically gives 2-3x
+# the CPU inference speed. Only needed if you run `train_yolo.py --export openvino`.
+# openvino>=2024.0.0
