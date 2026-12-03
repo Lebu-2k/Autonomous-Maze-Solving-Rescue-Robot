@@ -8,6 +8,7 @@ YOLOv8 victim-triage pipeline.
 
 ## Line following and maze solving
 [(video)](https://youtube.com/shorts/GWnaSpHThm4)
+
 [(video)](https://youtube.com/shorts/_biYqPTteBc)
 ## Triage pipeline
 [(video)](https://youtu.be/4Wv2oOq12qc)
